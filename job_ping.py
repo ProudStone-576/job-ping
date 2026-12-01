@@ -15,6 +15,7 @@ from pathlib import Path
 APP_ID = os.environ["ADZUNA_APP_ID"]
 APP_KEY = os.environ["ADZUNA_APP_KEY"]
 NTFY_TOPIC = os.environ["NTFY_TOPIC"]          # e.g. taran-it-jobs-7391 (keep it hard to guess)
+SHOW_LATEST = int(os.environ.get("SHOW_LATEST") or 0)  # manual run: send the N newest matches now
 
 # Any of these words in the search (broad on purpose; the title filter below narrows it).
 SEARCH_WORDS = "support helpdesk desktop servicedesk technician"
@@ -79,7 +80,22 @@ def notify(job):
     urllib.request.urlopen(req, timeout=30).read()
 
 
+def show_latest(n):
+    sent = 0
+    for job in fetch_jobs():
+        title = re.sub(r"<[^>]+>", "", job.get("title", ""))
+        if not TITLE_MUST_MATCH.search(title) or TITLE_SKIP.search(title) or from_job_bank(job):
+            continue
+        notify(job)
+        sent += 1
+        if sent >= n:
+            break
+    print(f"Sent the {sent} newest matching jobs")
+
+
 def main():
+    if SHOW_LATEST:
+        return show_latest(SHOW_LATEST)
     seen = json.loads(SEEN_FILE.read_text()) if SEEN_FILE.exists() else []
     seen_set = set(seen)
     first_run = not seen
