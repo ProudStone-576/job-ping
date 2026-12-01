@@ -2,7 +2,7 @@
 
 Source: Adzuna job search API (aggregates many Canadian job boards and company sites).
 Alerts: ntfy (free push-notification app).
-Runs hourly on GitHub Actions; remembers jobs it has already sent in seen.json.
+Runs hourly on GitHub Actions; remembers jobs it has already seen in seen.json.
 """
 import json
 import os
@@ -16,10 +16,20 @@ APP_ID = os.environ["ADZUNA_APP_ID"]
 APP_KEY = os.environ["ADZUNA_APP_KEY"]
 NTFY_TOPIC = os.environ["NTFY_TOPIC"]          # e.g. taran-it-jobs-7391 (keep it hard to guess)
 SHOW_LATEST = int(os.environ.get("SHOW_LATEST") or 0)  # manual run: send the N newest matches now
+DRY_RUN = os.environ.get("DRY_RUN", "").lower() in ("1", "true", "yes")  # print only: no alerts, no memory saved
 
-# Any of these words in the search (broad on purpose; the title filter below narrows it).
-SEARCH_WORDS = "support helpdesk desktop servicedesk technician"
 WHERE = ""                                     # "" = all of Canada; or e.g. "British Columbia"
+RESULTS_PER_PAGE = 50
+
+# Each run makes these Adzuna searches (newest first). A search keeps fetching more pages
+# until it reaches jobs already seen in an earlier run, so a burst of new postings is not missed.
+SEARCHES = [
+    # (name, Adzuna parameters, max pages per run)
+    # Broad on purpose (any of these words anywhere in an IT-category posting); the title filter narrows it.
+    ("IT category", {"what_or": "support helpdesk desktop servicedesk technician", "category": "it-jobs"}, 4),
+    # IT support jobs that Adzuna files under other categories (finance, customer service, ...).
+    ("'support' in title", {"title_only": "support"}, 1),
+]
 
 # A title must contain one of these to be sent...
 TITLE_MUST_MATCH = re.compile(
@@ -35,41 +45,77 @@ TITLE_SKIP = re.compile(r"\b(senior|sr\.?|lead|manager|director|principal|archit
 JOB_BANK = re.compile(r"job ?bank|jobbank\.gc\.ca|guichet[- ]emplois", re.I)
 
 
+def clean_title(job):
+    return re.sub(r"<[^>]+>", "", job.get("title", ""))
+
+
 def from_job_bank(job):
     text = " ".join(str(job.get(k, "")) for k in ("redirect_url", "description", "title"))
     return bool(JOB_BANK.search(text))
 
 
+def is_match(job):
+    title = clean_title(job)
+    return bool(TITLE_MUST_MATCH.search(title)) and not TITLE_SKIP.search(title) and not from_job_bank(job)
+
+
 SEEN_FILE = Path(__file__).with_name("seen.json")
-MAX_SEEN = 3000
+MAX_SEEN = 5000
 
 
-def fetch_jobs():
-    """One API call per run: the 50 newest matching jobs posted in the last day."""
+def search(params, page):
     params = {
         "app_id": APP_ID,
         "app_key": APP_KEY,
-        "results_per_page": 50,
-        "what_or": SEARCH_WORDS,
-        "category": "it-jobs",            # only Adzuna's IT category, so non-IT "support" jobs don't crowd out IT ones
+        "results_per_page": RESULTS_PER_PAGE,
         "sort_by": "date",
         "max_days_old": 1,
         "content-type": "application/json",
+        **params,
     }
     if WHERE:
         params["where"] = WHERE
-    url = "https://api.adzuna.com/v1/api/jobs/ca/search/1?" + urllib.parse.urlencode(params)
+    url = f"https://api.adzuna.com/v1/api/jobs/ca/search/{page}?" + urllib.parse.urlencode(params)
     with urllib.request.urlopen(url, timeout=30) as r:
-        jobs = json.load(r).get("results", [])
-    print(f"Adzuna returned {len(jobs)} jobs; newest titles: {[j.get('title') for j in jobs[:8]]}")
+        return json.load(r).get("results", [])
+
+
+def fetch_jobs(seen_ids=frozenset()):
+    """All jobs from every search, newest first, without duplicates.
+
+    With no memory (first run, show_latest) only the first page of each search is fetched.
+    """
+    jobs, got_ids, failures = [], set(), 0
+    for name, params, max_pages in SEARCHES:
+        for page in range(1, max_pages + 1):
+            try:
+                results = search(params, page)
+            except Exception as e:  # don't print the URL: it contains the API key
+                print(f"[{name}] page {page} failed: {type(e).__name__}: {getattr(e, 'code', '')} {getattr(e, 'reason', e)}")
+                failures += 1
+                break
+            new = [j for j in results if str(j.get("id")) not in seen_ids]
+            print(f"[{name}] page {page}: {len(results)} jobs, {len(new)} not seen before")
+            for job in results:
+                jid = str(job.get("id"))
+                if jid not in got_ids:
+                    got_ids.add(jid)
+                    jobs.append(job)
+            if not seen_ids or len(results) < RESULTS_PER_PAGE or len(new) < len(results):
+                break  # no memory yet, no more results, or caught up with an earlier run
+    if failures and not jobs:
+        raise RuntimeError("Every Adzuna search failed (see above)")
+    jobs.sort(key=lambda j: j.get("created", ""), reverse=True)
     return jobs
 
 
 def notify(job):
-    title = job.get("title", "New job")
-    title = re.sub(r"<[^>]+>", "", title)
+    title = clean_title(job) or "New job"
     company = (job.get("company") or {}).get("display_name", "Unknown company")
     place = (job.get("location") or {}).get("display_name", "Canada")
+    if DRY_RUN:
+        print(f"  would send: {title} | {company} · {place}")
+        return
     req = urllib.request.Request(
         f"https://ntfy.sh/{NTFY_TOPIC}",
         data=f"{company} · {place}".encode("utf-8"),
@@ -84,16 +130,10 @@ def notify(job):
 
 
 def show_latest(n):
-    sent = 0
-    for job in fetch_jobs():
-        title = re.sub(r"<[^>]+>", "", job.get("title", ""))
-        if not TITLE_MUST_MATCH.search(title) or TITLE_SKIP.search(title) or from_job_bank(job):
-            continue
+    matches = [job for job in fetch_jobs() if is_match(job)][:n]
+    for job in reversed(matches):  # oldest first, so the newest ends up on top of the phone's list
         notify(job)
-        sent += 1
-        if sent >= n:
-            break
-    print(f"Sent the {sent} newest matching jobs")
+    print(f"Sent the {len(matches)} newest matching jobs")
 
 
 def main():
@@ -102,22 +142,20 @@ def main():
     seen = json.loads(SEEN_FILE.read_text()) if SEEN_FILE.exists() else []
     seen_set = set(seen)
     first_run = not seen
-    sent = 0
-    for job in fetch_jobs():
-        jid = str(job.get("id"))
-        title = re.sub(r"<[^>]+>", "", job.get("title", ""))
-        if jid in seen_set:
-            continue
-        seen.append(jid)
-        seen_set.add(jid)
-        if not TITLE_MUST_MATCH.search(title) or TITLE_SKIP.search(title) or from_job_bank(job):
-            continue
-        if first_run:
-            continue  # first run only fills memory, so you are not flooded
-        notify(job)
-        sent += 1
+    jobs = fetch_jobs(seen_set)
+    new_jobs = [j for j in jobs if str(j.get("id")) not in seen_set]
+    matches = [j for j in new_jobs if is_match(j)]
+    print(f"{len(jobs)} jobs fetched, {len(new_jobs)} new, {len(matches)} new matches")
+    if not first_run:  # first run only fills memory, so you are not flooded
+        for job in reversed(matches):  # oldest first, so the newest ends up on top of the phone's list
+            notify(job)
+    seen.extend(str(j.get("id")) for j in reversed(new_jobs))
+    if DRY_RUN:
+        print("Dry run: nothing sent, memory not saved")
+        return
     SEEN_FILE.write_text(json.dumps(seen[-MAX_SEEN:]))
-    print(f"Sent {sent} notifications" + (" (first run: memory filled, nothing sent)" if first_run else ""))
+    print(f"Sent {len(matches) if not first_run else 0} notifications"
+          + (" (first run: memory filled, nothing sent)" if first_run else ""))
 
 
 if __name__ == "__main__":

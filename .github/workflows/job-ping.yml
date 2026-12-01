@@ -8,6 +8,10 @@ on:
       show_latest:
         description: "Send the N newest matching jobs right now (0 = normal run)"
         default: "0"
+      dry_run:
+        description: "Dry run: only print what would be sent (no alerts, memory not saved)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write         # needed to save seen.json back to the repo
@@ -26,4 +30,12 @@ jobs:
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           SHOW_LATEST: ${{ github.event.inputs.show_latest }}
-        run: python probe.py
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: python job_ping.py
+      - name: Save memory of jobs already seen
+        run: |
+          git config user.name "job-ping-bot"
+          git config user.email "job-ping-bot@users.noreply.github.com"
+          git add seen.json
+          git diff --cached --quiet || git commit -m "Update seen jobs"
+          git push
