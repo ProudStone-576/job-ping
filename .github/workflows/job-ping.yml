@@ -16,9 +16,16 @@ on:
 permissions:
   contents: write         # needed to save seen.json back to the repo
 
+# Only one run at a time: two overlapping runs both edit seen.json, the second push is
+# rejected, and its memory is lost (which causes duplicate alerts later). Extra runs wait.
+concurrency:
+  group: job-ping
+  cancel-in-progress: false
+
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,5 +44,11 @@ jobs:
           git config user.name "job-ping-bot"
           git config user.email "job-ping-bot@users.noreply.github.com"
           git add seen.json
-          git diff --cached --quiet || git commit -m "Update seen jobs"
-          git push
+          git diff --cached --quiet && exit 0
+          git commit -m "Update seen jobs"
+          # If you pushed a change while this ran, put this commit on top of it and retry.
+          for i in 1 2 3; do
+            git pull --rebase --quiet && git push && exit 0
+            sleep 5
+          done
+          exit 1
