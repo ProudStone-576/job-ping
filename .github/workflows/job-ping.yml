@@ -2,7 +2,9 @@ name: Job Ping
 
 on:
   schedule:
-    - cron: "7 * * * *"   # every hour (fits Adzuna's free limit of about 1,000 calls a month)
+    # Every hour. Each run makes ~2 Adzuna calls (a few more after a burst of postings), so about
+    # 1,500 a month. If that's over your Adzuna key's limit, use "7 */2 * * *" (every 2 hours).
+    - cron: "7 * * * *"
   workflow_dispatch:      # lets you run it by hand from the Actions tab
     inputs:
       show_latest:
