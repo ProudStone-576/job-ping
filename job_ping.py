@@ -10,6 +10,7 @@ import re
 import sys
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 APP_ID = os.environ["ADZUNA_APP_ID"]
@@ -131,20 +132,55 @@ def fetch_jobs(seen_ids=frozenset()):
     return jobs
 
 
+# Clearly entry-level titles get a high-priority alert (louder, shown first) and a star.
+ENTRY_LEVEL = re.compile(
+    r"\b(?:junior|jr\.?|entry[- ]level|new grad|graduate|(?:tier|level) ?(?:1|i|one)|l1|co-?op|intern(?:ship)?)\b",
+    re.I,
+)
+
+
+def salary_text(job):
+    lo, hi = job.get("salary_min"), job.get("salary_max")
+    if not lo and not hi:
+        return ""
+    fmt = lambda v: f"${v / 1000:.0f}k" if v >= 1000 else f"${v:g}/h"
+    lo, hi = lo or hi, hi or lo
+    text = fmt(lo) if fmt(lo) == fmt(hi) else f"{fmt(lo)}–{fmt(hi)}"
+    return ("est. " if str(job.get("salary_is_predicted")) == "1" else "") + text
+
+
+def age_text(job):
+    try:
+        created = datetime.fromisoformat(job["created"].replace("Z", "+00:00"))
+    except (KeyError, ValueError):
+        return ""
+    minutes = max(0, (datetime.now(timezone.utc) - created).total_seconds() // 60)
+    if minutes < 60:
+        return f"posted {minutes:.0f}m ago"
+    if minutes < 48 * 60:
+        return f"posted {minutes // 60:.0f}h ago"
+    return f"posted {minutes // 1440:.0f}d ago"
+
+
 def notify(job):
     title = clean_title(job) or "New job"
     company = (job.get("company") or {}).get("display_name", "Unknown company")
     place = (job.get("location") or {}).get("display_name", "Canada")
+    terms = {"full_time": "Full-time", "part_time": "Part-time", "permanent": "Permanent", "contract": "Contract"}
+    details = [salary_text(job), terms.get(job.get("contract_time")), terms.get(job.get("contract_type")), age_text(job)]
+    body = f"{company} · {place}\n" + " · ".join(d for d in details if d)
+    entry = bool(ENTRY_LEVEL.search(title))
     if DRY_RUN:
-        print(f"  would send: {title} | {company} · {place}")
+        print(f"  would send{' (HIGH)' if entry else ''}: {title} | {body.replace(chr(10), ' | ')}")
         return
     req = urllib.request.Request(
         f"https://ntfy.sh/{NTFY_TOPIC}",
-        data=f"{company} · {place}".encode("utf-8"),
+        data=body.strip().encode("utf-8"),
         headers={
             "Title": f"New: {title}"[:200].encode("utf-8"),
             "Click": job.get("redirect_url", ""),
-            "Tags": "computer",
+            "Tags": "computer,star" if entry else "computer",
+            "Priority": "high" if entry else "default",
         },
         method="POST",
     )
