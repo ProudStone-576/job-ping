@@ -51,6 +51,7 @@ def fetch_jobs():
         "app_key": APP_KEY,
         "results_per_page": 50,
         "what_or": SEARCH_WORDS,
+        "category": "it-jobs",            # only Adzuna's IT category, so non-IT "support" jobs don't crowd out IT ones
         "sort_by": "date",
         "max_days_old": 1,
         "content-type": "application/json",
@@ -59,7 +60,9 @@ def fetch_jobs():
         params["where"] = WHERE
     url = "https://api.adzuna.com/v1/api/jobs/ca/search/1?" + urllib.parse.urlencode(params)
     with urllib.request.urlopen(url, timeout=30) as r:
-        return json.load(r).get("results", [])
+        jobs = json.load(r).get("results", [])
+    print(f"Adzuna returned {len(jobs)} jobs; newest titles: {[j.get('title') for j in jobs[:8]]}")
+    return jobs
 
 
 def notify(job):
