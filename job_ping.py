@@ -31,15 +31,37 @@ SEARCHES = [
     ("'support' in title", {"title_only": "support"}, 1),
 ]
 
+# Set to True to also get French-titled jobs (mostly Quebec; they usually require working in French).
+INCLUDE_FRENCH = False
+
 # A title must contain one of these to be sent...
+_IT = r"(?:it|i\.t\.|information technology)"
 TITLE_MUST_MATCH = re.compile(
-    r"\b(it support|help ?desk|desktop support|service ?desk|technical support|"
-    r"user support|it technician|support technician|support analyst|it analyst|field technician|"
-    r"computer technician|network technician|it specialist|it coordinator|tier ?[12])\b",
+    rf"\b{_IT} (?:support|technician|tech|specialist|analyst|coordinator|administrator|assistant"
+    r"|associate|generalist|helpdesk|help desk|service desk)\b"
+    r"|\bhelp ?desk\b|\bservice ?desk\b|\bdeskside\b"
+    r"|\b(?:desktop|workstation|computer|end[- ]?user|user|technical|tech|technology|pc|onsite|on-site"
+    r"|remote|field|network|noc) (?:support|technician|tech|specialist|analyst)\b"
+    r"|\bsupport (?:technician|analyst|specialist)\b"
+    r"|\b(?:tier|level) ?(?:1|2|i|ii|one|two)\b|\bl[12]\b"                 # Tier 1, Level 2, L1
+    r"|\bfield (?:service )?technician\b"
+    r"|\b(?:junior|jr\.?) (?:system|systems|network) administrator\b"
+    r"|\bnoc (?:technician|analyst|operator)\b"
+    + (
+        r"|\btechnicien(?:ne|\(ne\))?s? (?:en |de )?(?:informatique|soutien|support)\b"
+        r"|\b(?:soutien|support|assistance) (?:technique|informatique|aux utilisateurs|à distance)\b"
+        r"|\bagent(?:e)? (?:de |du )?(?:soutien|support|centre de services)\b|\bcentre de services\b"
+        if INCLUDE_FRENCH else ""
+    ),
     re.I,
 )
-# ...and none of these.
-TITLE_SKIP = re.compile(r"\b(senior|sr\.?|lead|manager|director|principal|architect|tier ?3)\b", re.I)
+# ...and none of these (too senior, or "support" jobs that aren't IT).
+TITLE_SKIP = re.compile(
+    r"\b(?:senior|sr\.?|lead|manager|director|principal|architect|supervisor|head|vp|chief"
+    r"|(?:tier|level) ?(?:3|iii|three)|l3|iii|iv"
+    r"|developer|full[- ]?stack|customer|personal support|support worker|pharmacy|facilit(?:y|ies)|dental)\b",
+    re.I,
+)
 
 # Skip jobs that came from Job Bank (you check those in the Job Bank app).
 JOB_BANK = re.compile(r"job ?bank|jobbank\.gc\.ca|guichet[- ]emplois", re.I)
