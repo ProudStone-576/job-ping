@@ -30,6 +30,15 @@ TITLE_MUST_MATCH = re.compile(
 # ...and none of these.
 TITLE_SKIP = re.compile(r"\b(senior|sr\.?|lead|manager|director|principal|architect|tier ?3)\b", re.I)
 
+# Skip jobs that came from Job Bank (you check those in the Job Bank app).
+JOB_BANK = re.compile(r"job ?bank|jobbank\.gc\.ca|guichet[- ]emplois", re.I)
+
+
+def from_job_bank(job):
+    text = " ".join(str(job.get(k, "")) for k in ("redirect_url", "description", "title"))
+    return bool(JOB_BANK.search(text))
+
+
 SEEN_FILE = Path(__file__).with_name("seen.json")
 MAX_SEEN = 3000
 
@@ -82,7 +91,7 @@ def main():
             continue
         seen.append(jid)
         seen_set.add(jid)
-        if not TITLE_MUST_MATCH.search(title) or TITLE_SKIP.search(title):
+        if not TITLE_MUST_MATCH.search(title) or TITLE_SKIP.search(title) or from_job_bank(job):
             continue
         if first_run:
             continue  # first run only fills memory, so you are not flooded
