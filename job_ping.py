@@ -10,7 +10,7 @@ import re
 import sys
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 APP_ID = os.environ["ADZUNA_APP_ID"]
@@ -85,22 +85,44 @@ def is_match(job):
 SEEN_FILE = Path(__file__).with_name("seen.json")
 MAX_SEEN = 5000
 
-# The workflow runs every hour for the company boards; Adzuna is paced to at most one search
-# round per ADZUNA_MIN_GAP_MINUTES (set in the workflow: 690 = about twice a day).
+# The workflow runs every hour for the company boards. Adzuna is searched less often:
+#   ADZUNA_TIMES="08:00,16:00"  -> once after each of these local times (ADZUNA_TZ, default Toronto);
+#                                  if that hour's run is skipped, the next run catches up.
+#   ADZUNA_MIN_GAP_MINUTES="50" -> or: at most once per this many minutes.
+# Neither set = every run.
 LAST_RUN_FILE = Path(__file__).with_name("adzuna_last_run.txt")
 MIN_GAP_MINUTES = float(os.environ.get("ADZUNA_MIN_GAP_MINUTES") or 0)
+TIMES = [t.strip() for t in (os.environ.get("ADZUNA_TIMES") or "").split(",") if t.strip()]
+TZ_NAME = os.environ.get("ADZUNA_TZ") or "America/Toronto"
+
+
+def last_slot(now):
+    """The most recent ADZUNA_TIMES moment at or before now (UTC), or None."""
+    from zoneinfo import ZoneInfo
+    local = now.astimezone(ZoneInfo(TZ_NAME))
+    slots = []
+    for days_back in (0, 1):
+        day = (local - timedelta(days=days_back)).date()
+        for t in TIMES:
+            h, m = (int(x) for x in t.split(":"))
+            slot = datetime(day.year, day.month, day.day, h, m, tzinfo=ZoneInfo(TZ_NAME))
+            if slot <= local:
+                slots.append(slot)
+    return max(slots).astimezone(timezone.utc) if slots else None
 
 
 def too_soon(now=None):
-    """True if Adzuna was searched less than MIN_GAP_MINUTES ago."""
-    if not MIN_GAP_MINUTES or not LAST_RUN_FILE.exists():
+    """True if Adzuna should not be searched on this run."""
+    now = now or datetime.now(timezone.utc)
+    if not LAST_RUN_FILE.exists():
         return False
     try:
         last = datetime.fromisoformat(LAST_RUN_FILE.read_text().strip())
     except ValueError:
         return False
-    now = now or datetime.now(timezone.utc)
-    return (now - last).total_seconds() < MIN_GAP_MINUTES * 60
+    if TIMES:
+        return last >= last_slot(now)          # already searched since the latest scheduled time
+    return bool(MIN_GAP_MINUTES) and (now - last).total_seconds() < MIN_GAP_MINUTES * 60
 
 
 def search(params, page):
@@ -215,7 +237,8 @@ def main():
     if SHOW_LATEST:
         return show_latest(SHOW_LATEST)
     if too_soon() and not DRY_RUN:
-        print(f"Adzuna searched less than {MIN_GAP_MINUTES:g} min ago; skipping this run (API limit)")
+        when = f"at {', '.join(TIMES)} ({TZ_NAME})" if TIMES else f"every {MIN_GAP_MINUTES:g} min"
+        print(f"Adzuna is searched {when}; not due on this run, skipping")
         return
     seen = json.loads(SEEN_FILE.read_text()) if SEEN_FILE.exists() else []
     seen_set = set(seen)

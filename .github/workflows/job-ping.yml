@@ -44,7 +44,8 @@ jobs:
           pip install --quiet --disable-pip-version-check pyyaml
           if [ "$DRY_RUN" = "true" ]; then python ats_ping.py --dry-run; else python ats_ping.py; fi
 
-      # Adzuna: about twice a day (at most once every 11.5 hours). Change the number to adjust.
+      # Adzuna: twice a day, on the first run after 8:00 and after 16:00 Toronto time.
+      # Change the times (24h, comma-separated) to adjust.
       - name: Check Adzuna
         if: always()      # still runs if the board check failed
         env:
@@ -53,7 +54,8 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           SHOW_LATEST: ${{ github.event.inputs.show_latest }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
-          ADZUNA_MIN_GAP_MINUTES: "690"
+          ADZUNA_TIMES: "08:00,16:00"
+          ADZUNA_TZ: "America/Toronto"
         run: python job_ping.py
 
       - name: Save memory of jobs already seen

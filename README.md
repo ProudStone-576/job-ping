@@ -8,8 +8,8 @@ Phone alerts (ntfy) for new IT-support jobs in Canada, checked every hour.
 1. **Company career boards** (`ats_ping.py`): Greenhouse, Lever, Ashby and SmartRecruiters.
    Checked every run. Companies live in `companies.yaml` (no code edits). Keeps IT-support titles,
    Canadian locations, posted in the last 24h; memory in `seen_ats.json`.
-2. **Adzuna** (`job_ping.py`): aggregates many Canadian job sites. Searched about twice a day
-   (`ADZUNA_MIN_GAP_MINUTES` in the workflow); memory in `seen.json`.
+2. **Adzuna** (`job_ping.py`): aggregates many Canadian job sites. Searched twice a day, 8:00 and 16:00
+   Toronto time (`ADZUNA_TIMES` in the workflow); memory in `seen.json`.
 
 ```
 pip install pyyaml

@@ -25,7 +25,7 @@ def adz(i, title):
 
 class Pacing(unittest.TestCase):
     def test_too_soon(self):
-        jp = load(ADZUNA_MIN_GAP_MINUTES="50")
+        jp = load(ADZUNA_MIN_GAP_MINUTES="50", ADZUNA_TIMES="")
         with tempfile.TemporaryDirectory() as d:
             jp.LAST_RUN_FILE = Path(d) / "last.txt"
             now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
@@ -35,14 +35,26 @@ class Pacing(unittest.TestCase):
             jp.LAST_RUN_FILE.write_text((now - timedelta(minutes=55)).isoformat())
             self.assertFalse(jp.too_soon(now))
 
+    def test_fixed_times(self):
+        jp = load(ADZUNA_MIN_GAP_MINUTES="", ADZUNA_TIMES="08:00,16:00", ADZUNA_TZ="America/Toronto")
+        with tempfile.TemporaryDirectory() as d:
+            jp.LAST_RUN_FILE = Path(d) / "last.txt"
+            utc = lambda h, m=5, day=10: datetime(2026, 12, day, h, m, tzinfo=timezone.utc)  # Toronto = UTC-5
+            jp.LAST_RUN_FILE.write_text(utc(4, 42).isoformat())    # 23:42 Toronto on Dec 9
+            self.assertTrue(jp.too_soon(utc(12)))                  # 07:05 Toronto: not yet
+            self.assertFalse(jp.too_soon(utc(13)))                 # 08:05: due
+            jp.LAST_RUN_FILE.write_text(utc(13).isoformat())
+            self.assertTrue(jp.too_soon(utc(14)))                  # 09:05: already done
+            self.assertFalse(jp.too_soon(utc(23)))                 # 18:05 (16:00 run was skipped): catch up
+
     def test_no_gap_configured_never_skips(self):
-        jp = load(ADZUNA_MIN_GAP_MINUTES="")
+        jp = load(ADZUNA_MIN_GAP_MINUTES="", ADZUNA_TIMES="")
         self.assertFalse(jp.too_soon())
 
 
 class FailedAlert(unittest.TestCase):
     def test_failed_alert_stays_unseen(self):
-        jp = load(ADZUNA_MIN_GAP_MINUTES="")
+        jp = load(ADZUNA_MIN_GAP_MINUTES="", ADZUNA_TIMES="")
         with tempfile.TemporaryDirectory() as d:
             jp.SEEN_FILE, jp.LAST_RUN_FILE = Path(d) / "seen.json", Path(d) / "last.txt"
             jp.SEEN_FILE.write_text('["old"]')
