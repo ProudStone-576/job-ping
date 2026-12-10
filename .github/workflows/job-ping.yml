@@ -54,7 +54,7 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           SHOW_LATEST: ${{ github.event.inputs.show_latest }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
-          ADZUNA_TIMES: "08:00,16:00"
+          ADZUNA_TIMES: "07:00,12:00,17:00"
           ADZUNA_TZ: "America/Toronto"
         run: python job_ping.py
 
