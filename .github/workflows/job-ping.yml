@@ -15,6 +15,13 @@ on:
         description: "Dry run: only print what would be sent (no alerts, memory not saved)"
         type: boolean
         default: false
+      skip_adzuna:
+        description: "Check only the company career boards (skip Adzuna)"
+        type: boolean
+        default: false
+      boards_hours:
+        description: "Career boards: send jobs posted within this many hours (24 normally; 2160 = 90 days, for a test)"
+        default: "24"
 
 permissions:
   contents: write         # needed to save the memory files back to the repo
@@ -40,14 +47,15 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
+          HOURS: ${{ github.event.inputs.boards_hours || '24' }}
         run: |
           pip install --quiet --disable-pip-version-check pyyaml
-          if [ "$DRY_RUN" = "true" ]; then python ats_ping.py --dry-run; else python ats_ping.py; fi
+          if [ "$DRY_RUN" = "true" ]; then python ats_ping.py --hours "$HOURS" --dry-run; else python ats_ping.py --hours "$HOURS"; fi
 
       # Adzuna: three times a day, on the first run after 7:00, 12:00 and 17:00 Toronto time.
       # Change the times (24h, comma-separated) to adjust.
       - name: Check Adzuna
-        if: always()      # still runs if the board check failed
+        if: always() && github.event.inputs.skip_adzuna != 'true'   # still runs if the board check failed
         env:
           ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
