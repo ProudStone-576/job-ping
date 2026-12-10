@@ -1,8 +1,9 @@
-# Company career boards that Job Ping watches (Greenhouse, Lever, Ashby).
+# Company career boards that Job Ping watches (Greenhouse, Lever, Ashby, SmartRecruiters).
 # The token is the company's name inside its board URL:
 #   job-boards.greenhouse.io/workleap  ->  greenhouse: workleap
 #   jobs.lever.co/acme                 ->  lever: acme
 #   jobs.ashbyhq.com/acme              ->  ashby: acme
+#   jobs.smartrecruiters.com/Acme      ->  smartrecruiters: Acme
 # A wrong or dead token is logged and skipped, so adding guesses is safe.
 greenhouse:
   - workleap                 # Montreal
@@ -71,3 +72,7 @@ ashby:
   - clearco
   - visier
   - snowflake
+
+smartrecruiters:            # jobs.smartrecruiters.com/<token>; only Canadian postings are read
+  - Ubisoft2                 # Montreal / Toronto / Quebec City studios
+  - BoschGroup

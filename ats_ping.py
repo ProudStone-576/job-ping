@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ats_ping.py - Job Ping source #2: company career boards (Greenhouse, Lever, Ashby).
+"""ats_ping.py - Job Ping source #2: company career boards (Greenhouse, Lever, Ashby, SmartRecruiters).
 
 Reads the public job list of every company in companies.yaml, keeps IT-support
 style jobs located in Canada that were posted within the last N hours, skips
@@ -162,7 +162,32 @@ def read_ashby(token):
     return out
 
 
-READERS = {"greenhouse": read_greenhouse, "lever": read_lever, "ashby": read_ashby}
+def read_smartrecruiters(token):
+    out, offset = [], 0
+    while True:  # Canadian postings only, 100 per page
+        data = fetch_json(f"https://api.smartrecruiters.com/v1/companies/{token}/postings"
+                          f"?country=ca&limit=100&offset={offset}")
+        for j in data.get("content", []):
+            loc = j.get("location") or {}
+            place = loc.get("fullLocation") or ", ".join(
+                x for x in (loc.get("city"), loc.get("region"), "Canada") if x)
+            if loc.get("remote"):
+                place += " (Remote)"
+            out.append({
+                "id": str(j.get("id")),
+                "company": (j.get("company") or {}).get("name") or token,
+                "title": j.get("name") or "",
+                "location": place,
+                "url": f"https://jobs.smartrecruiters.com/{token}/{j.get('id')}",
+                "posted": parse_time(j.get("releasedDate")),
+            })
+        offset += 100
+        if offset >= data.get("totalFound", 0) or not data.get("content"):
+            return out
+
+
+READERS = {"greenhouse": read_greenhouse, "lever": read_lever, "ashby": read_ashby,
+           "smartrecruiters": read_smartrecruiters}
 
 
 # --------------------------------------------------------------------------
@@ -184,15 +209,23 @@ def load_seen(path):
         return []
 
 
+def age_text(posted, now=None):
+    minutes = max(0, ((now or datetime.now(timezone.utc)) - posted).total_seconds() // 60)
+    if minutes < 60:
+        return f"posted {minutes:.0f} min ago"
+    if minutes < 48 * 60:
+        return f"posted {minutes // 60:.0f}h ago"
+    return f"posted {minutes // 1440:.0f} days ago"
+
+
 def notify(job, topic, server="https://ntfy.sh"):
     """Publish via ntfy's JSON API (handles accents; tap opens the apply URL)."""
-    posted = job["posted"].astimezone(timezone.utc)
     payload = {
         "topic": topic,
         "title": job["title"][:200],
-        "message": f"{job['company']} · {job['location']}\nPosted {posted:%b %d %H:%M} UTC",
+        "message": f"{job['company']} · {job['location']}\n{age_text(job['posted'])} · company career site",
         "click": job["url"],
-        "tags": ["briefcase"],
+        "tags": ["office"],
         "priority": 4,
     }
     req = urllib.request.Request(

@@ -1,47 +1,72 @@
 name: Job Ping
 
 on:
+  # MAIN TRIGGER: an outside timer (cron-job.org) starts this workflow every 30 minutes through
+  # workflow_dispatch. See SETUP.md. GitHub's own scheduler, below, is only a backup: it skips
+  # most runs (Dec 2-9 2026 it ran 17 times instead of ~190).
   schedule:
-    - cron: "7 * * * *"   # every hour (fits Adzuna's free limit of about 1,000 calls a month)
-  workflow_dispatch:      # lets you run it by hand from the Actions tab
+    - cron: "7 * * * *"
+  workflow_dispatch:      # also lets you run it by hand from the Actions tab
     inputs:
       show_latest:
-        description: "Send the N newest matching jobs right now (0 = normal run)"
+        description: "Send the N newest matching Adzuna jobs right now (0 = normal run)"
         default: "0"
+      dry_run:
+        description: "Dry run: only print what would be sent (no alerts, memory not saved)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write         # needed to save seen.json / seen_ats.json back to the repo
+  contents: write         # needed to save the memory files back to the repo
 
-concurrency: job-ping     # never let two runs write the memory files at once
+# Only one run at a time: two overlapping runs both edit the memory files, the second push is
+# rejected, and its memory is lost (which causes duplicate alerts later). Extra runs wait.
+concurrency:
+  group: job-ping
+  cancel-in-progress: false
 
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check for new jobs
+
+      # Company career boards: every run (no API limit), so a new posting reaches you within ~30 min.
+      - name: Check company career boards (Greenhouse / Lever / Ashby / SmartRecruiters)
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          pip install --quiet --disable-pip-version-check pyyaml
+          if [ "$DRY_RUN" = "true" ]; then python ats_ping.py --dry-run; else python ats_ping.py; fi
+
+      # Adzuna: paced to at most once every 50 minutes to stay inside its free API limit.
+      - name: Check Adzuna
+        if: always()      # still runs if the board check failed
         env:
           ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           SHOW_LATEST: ${{ github.event.inputs.show_latest }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+          ADZUNA_MIN_GAP_MINUTES: "50"
         run: python job_ping.py
-      - name: Check company career boards (Greenhouse / Lever / Ashby)
-        if: always()      # still runs if the Adzuna step failed
-        env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: |
-          pip install --quiet pyyaml
-          python ats_ping.py
-      - name: Save memory of jobs already sent
-        if: always()
+
+      - name: Save memory of jobs already seen
+        if: always() && github.event.inputs.dry_run != 'true'
         run: |
           git config user.name "job-ping-bot"
           git config user.email "job-ping-bot@users.noreply.github.com"
-          git add seen.json seen_ats.json
-          git diff --cached --quiet || git commit -m "Update seen jobs"
-          git pull --rebase --autostash -q
-          git push
+          for f in seen.json seen_ats.json adzuna_last_run.txt; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet && exit 0
+          git commit -m "Update seen jobs"
+          # If you pushed a change while this ran, put this commit on top of it and retry.
+          for i in 1 2 3; do
+            git pull --rebase --quiet && git push && exit 0
+            sleep 5
+          done
+          exit 1

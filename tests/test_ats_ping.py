@@ -56,6 +56,10 @@ class Matching(unittest.TestCase):
         for good in ("IT Support Specialist", "Technical Support Analyst", "Desktop Support Technician"):
             self.assertTrue(a.title_ok(good), good)
 
+    def test_age_text(self):
+        self.assertEqual(a.age_text(NOW - timedelta(minutes=23), NOW), "posted 23 min ago")
+        self.assertEqual(a.age_text(NOW - timedelta(hours=5), NOW), "posted 5h ago")
+
     def test_parse_time(self):
         self.assertEqual(a.parse_time(1765368000000), datetime(2025, 12, 10, 12, 0, tzinfo=timezone.utc))
         self.assertEqual(a.parse_time("2026-12-10T07:00:00-05:00").utcoffset(), timedelta(-1 / 24 * 5))
@@ -78,7 +82,10 @@ class Readers(unittest.TestCase):
         ab = {"jobs": [{"id": "a1", "title": "IT Support", "jobUrl": "u", "location": "Remote",
                         "publishedAt": "2026-12-10T10:00:00Z",
                         "address": {"postalAddress": {"addressCountry": "Canada"}}}]}
-        a.fetch_json = lambda url: gh if "greenhouse" in url else lv if "lever" in url else ab
+        sr = {"totalFound": 1, "content": [{"id": "s1", "name": "IT Support", "releasedDate": "2026-12-10T10:00:00Z",
+                                            "location": {"city": "Montreal", "region": "QC", "country": "ca"}}]}
+        a.fetch_json = lambda url: (gh if "greenhouse" in url else lv if "lever" in url
+                                    else sr if "smartrecruiters" in url else ab)
         for reader in a.READERS.values():
             (j,) = reader("tok")
             self.assertTrue(a.is_canada(j["location"]), j)
@@ -126,7 +133,7 @@ class Config(unittest.TestCase):
     def test_companies_yaml_loads(self):
         c = a.load_companies()
         self.assertIn("workleap", c["greenhouse"])
-        self.assertEqual(set(c), {"greenhouse", "lever", "ashby"})
+        self.assertEqual(set(c), set(a.READERS))
         self.assertTrue(all(isinstance(t, str) for toks in c.values() for t in toks))
 
 
