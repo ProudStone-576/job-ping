@@ -35,7 +35,8 @@ UA = {"User-Agent": "job-ping-ats/1.0"}
 TITLE_INCLUDE = re.compile(
     r"\bit\b|help ?desk|service ?desk|desktop|technical support|"
     r"support technician|"
-    r"\bsys ?admins?\b|system(s)? admin|end[- ]user|technician|"
+    r"\bsys ?admins?\b|system(s)? admin|network admin|\bnoc\b|end[- ]user|technician|"
+    r"technology support|deskside|"
     r"workplace (tech|experience)|\bmdm\b|intune|m365|microsoft 365|"
     r"technicien|soutien technique|support informatique|\bti\b",
     re.I,

@@ -15,7 +15,15 @@ greenhouse:
   - securitycompass          # Toronto / remote Canada
   - addepar1                 # remote Canada
   - aegworldwide
+  # IT services / IT-heavy, post IT support roles in Canada (verified live Dec 10)
+  - quadbridge               # Montreal / Kitchener / Vancouver IT services
+  - appdirect                # Montreal - cloud / infra technicians
   # Canadian offices / Canadian-heavy hiring (verified live Dec 10)
+  - questrade
+  - epicgames
+  - alayacare
+  - boomilp
+  - soci
   - airbnb
   - stripe
   - brex
@@ -50,11 +58,17 @@ greenhouse:
   - unbounce
 
 lever:
+  - jobgether                # remote-job board, ~240 Canadian jobs, several IT support a week
+  - lvs1                     # Long View Systems, Calgary - service desk / NOC
+  - waveapps
   - pointclickcare
   - plooto
   - wattpad
 ashby:
   - buildops                 # Toronto (their board is on Ashby, not Greenhouse)
+  - hopper
+  - felix
+  - jane
   - jobber
   - lightspeedhq
   - cohere

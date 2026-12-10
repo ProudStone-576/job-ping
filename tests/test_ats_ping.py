@@ -53,7 +53,8 @@ class Matching(unittest.TestCase):
         for bad in ("Support Specialist, Premium", "Product Support Analyst", "Customer Support Specialist, Clerky",
                     "Cloud Support Engineer - Japanese Speaking"):
             self.assertFalse(a.title_ok(bad), bad)
-        for good in ("IT Support Specialist", "Technical Support Analyst", "Desktop Support Technician"):
+        for good in ("IT Support Specialist", "Technical Support Analyst", "Desktop Support Technician",
+                     "Network Administrator", "NOC Analyst", "Technology Support Specialist I"):
             self.assertTrue(a.title_ok(good), good)
 
     def test_age_text(self):
