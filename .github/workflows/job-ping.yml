@@ -44,7 +44,7 @@ jobs:
           pip install --quiet --disable-pip-version-check pyyaml
           if [ "$DRY_RUN" = "true" ]; then python ats_ping.py --dry-run; else python ats_ping.py; fi
 
-      # Adzuna: twice a day, on the first run after 8:00 and after 16:00 Toronto time.
+      # Adzuna: three times a day, on the first run after 7:00, 12:00 and 17:00 Toronto time.
       # Change the times (24h, comma-separated) to adjust.
       - name: Check Adzuna
         if: always()      # still runs if the board check failed

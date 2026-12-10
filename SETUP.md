@@ -33,6 +33,6 @@ Every 30 minutes would also fit (~1,500); every 15 would not.
 
 ## What runs each time
 - **Company career boards** (`companies.yaml`): every run, so within about an hour of posting.
-- **Adzuna**: twice a day, on the first run after 8:00 and after 16:00 Toronto time
+- **Adzuna**: three times a day, on the first run after 7:00, 12:00 and 17:00 Toronto time
   (`ADZUNA_TIMES` in the workflow). Each search pages back until it reaches jobs it already saw,
   so nothing posted in between is lost; it just arrives later. Add times to search more often.
