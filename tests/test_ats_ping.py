@@ -57,6 +57,25 @@ class Matching(unittest.TestCase):
                      "Network Administrator", "NOC Analyst", "Technology Support Specialist I"):
             self.assertTrue(a.title_ok(good), good)
 
+    def test_titles_from_live_audit(self):
+        # Real Canadian titles seen on the watched boards, Dec 10 2026
+        it_jobs = ["Administrateur réseaux", "Administrateur(trice) réseau", "Administrateur·trice réseau",
+                   "Administrateur·trice du stockage", "Administrateur.trice JIRA (Rainbow Six)",
+                   "Storage Administrator", "Jira Administrator (Rainbow Six)", "SOC Analyst, Junior",
+                   "Intermediate Network Consultant", "NOC Analyst", "Cloud Technician", "Technicien(ne) Cloud",
+                   "Level 2 IT Support Technician", "Infra-Cloud Support Technician", "Technician, IT assistance",
+                   "System Administrator, IT Experience", "Service Desk Consultant - Spanish Bilingual Overnight"]
+        not_it = ["Backend Engineer, Developer & End-user Experience Platform",
+                  "Spécialiste du soutien technique à la clientèle – Niveau 2",
+                  "Ai Solution Engineer - (Technology Support)", "Technician, Product administration",
+                  "Cloud Support Engineer - Japanese Speaking", "Support Specialist, Premium",
+                  "Senior Infra-Cloud Support Technician", "Deskside Team Lead", "Deal Desk Analyst",
+                  "Technical Writer", "Revenue Operations Analyst"]
+        for t in it_jobs:
+            self.assertTrue(a.title_ok(t), t)
+        for t in not_it:
+            self.assertFalse(a.title_ok(t), t)
+
     def test_age_text(self):
         self.assertEqual(a.age_text(NOW - timedelta(minutes=23), NOW), "posted 23 min ago")
         self.assertEqual(a.age_text(NOW - timedelta(hours=5), NOW), "posted 5h ago")

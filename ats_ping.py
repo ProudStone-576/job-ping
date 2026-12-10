@@ -33,21 +33,26 @@ UA = {"User-Agent": "job-ping-ats/1.0"}
 # What counts as a match
 # --------------------------------------------------------------------------
 TITLE_INCLUDE = re.compile(
-    r"\bit\b|help ?desk|service ?desk|desktop|technical support|"
-    r"support technician|"
-    r"\bsys ?admins?\b|system(s)? admin|network admin|\bnoc\b|end[- ]user|technician|"
-    r"technology support|deskside|"
+    r"\bit\b|\bti\b|help ?desk|service ?desk|desktop|deskside|technical support|technology support|"
+    r"support technician|technician|"
+    r"\bsys ?admins?\b|system(s)? admin|"
+    r"\b(network|storage|server|backup|windows|linux|jira|identity|endpoint|m365|o365) "
+    r"(admin\w*|technician|analyst|specialist|consultant|operator)\b|"
+    r"\bnoc\b|\bsoc analyst|end[- ]user (support|computing|services|technician|specialist|analyst)|"
     r"workplace (tech|experience)|\bmdm\b|intune|m365|microsoft 365|"
-    r"technicien|soutien technique|support informatique|\bti\b",
+    # French: technicien(ne), soutien technique / informatique, administrateur·trice réseau / stockage / JIRA
+    r"technicien|soutien technique|support informatique|"
+    r"administrat\S*\s+(du |de |des )?(r[ée]seaux?|stockage|syst[èe]mes?|jira)",
     re.I,
 )
 TITLE_EXCLUDE = re.compile(
     r"\b(senior|sr|staff|principal|lead|manager|director|head of|architect|"
     r"vp|vice president|sales|account executive|marketing|recruit\w*)\b|"
     # customer-facing support at SaaS companies is not IT support
-    r"\b(customer|product|client|merchant|member|guest|premium|safety|cloud|"
+    r"\b(customer|product|client|merchant|member|guest|premium|safety|"
     r"billing|payments?|partner|developer)\b.*\bsupport|"
-    r"\bsupport\b.*\b(customer|guest|merchant)\b",
+    r"\bsupport\b.*\b(customer|guest|merchant)\b|client[eè]le|cloud support engineer|"
+    r"solutions? engineer|product administration",
     re.I,
 )
 
