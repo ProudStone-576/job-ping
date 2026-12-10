@@ -1,4 +1,4 @@
-# Make Job Ping run every 30 minutes (5-minute setup)
+# Make Job Ping run every hour (5-minute setup)
 
 GitHub's built-in scheduler skips most runs: from Dec 2 to Dec 9, 2026 it ran Job Ping
 17 times instead of ~190. A free outside timer fixes that by starting the workflow itself.
@@ -15,7 +15,7 @@ GitHub's built-in scheduler skips most runs: from Dec 2 to Dec 9, 2026 it ran Jo
 1. Sign up at https://cron-job.org and click **Create cronjob**.
 2. URL:
    `https://api.github.com/repos/proudstone-576/job-ping/actions/workflows/job-ping.yml/dispatches`
-3. Schedule: **Every 30 minutes**.
+3. Schedule: **Every hour** (e.g. at minute 5).
 4. Open **Advanced**:
    - Request method: **POST**
    - Headers:
@@ -26,15 +26,13 @@ GitHub's built-in scheduler skips most runs: from Dec 2 to Dec 9, 2026 it ran Jo
 5. Save, then press **Test run**. GitHub answers **204** when it works, and a new run appears
    under the repo's **Actions** tab within seconds.
 
-## Why every 30 minutes (and not 10)
+## Cost
 The repo is private, so GitHub gives 2,000 free Actions minutes a month and bills each run as at
-least one minute. Every 30 minutes ≈ 1,440 minutes plus the hourly backup ≈ 1,500. Every 15
-minutes would need ~2,900 and stop working partway through the month.
-If you make the repo public, minutes are unlimited and you can set the timer to every 10 minutes.
-**Before going public**, remove your real ntfy topic name from any comments in the code, since
-anyone who knows it can read your alerts.
+least one minute. Hourly ≈ 720 minutes a month, plus GitHub's own hourly backup runs.
+Every 30 minutes would also fit (~1,500); every 15 would not.
 
 ## What runs each time
-- **Company career boards** (`companies.yaml`): every run. A new posting reaches your phone
-  within about 30 minutes of the company publishing it.
-- **Adzuna**: at most once every 50 minutes, to stay inside its free API limit (~2,500 calls a month).
+- **Company career boards** (`companies.yaml`): every run, so within about an hour of posting.
+- **Adzuna**: about twice a day (`ADZUNA_MIN_GAP_MINUTES: "690"` in the workflow). Each round
+  pages back until it reaches jobs it already saw, so nothing posted in between is lost; it just
+  arrives later. Set it to `"50"` to search Adzuna every run again.

@@ -27,9 +27,9 @@ RESULTS_PER_PAGE = 50
 SEARCHES = [
     # (name, Adzuna parameters, max pages per run)
     # Broad on purpose (any of these words anywhere in an IT-category posting); the title filter narrows it.
-    ("IT category", {"what_or": "support helpdesk desktop servicedesk technician", "category": "it-jobs"}, 4),
+    ("IT category", {"what_or": "support helpdesk desktop servicedesk technician", "category": "it-jobs"}, 8),
     # IT support jobs that Adzuna files under other categories (finance, customer service, ...).
-    ("'support' in title", {"title_only": "support"}, 1),
+    ("'support' in title", {"title_only": "support"}, 6),
 ]
 
 # Set to True to also get French-titled jobs (mostly Quebec; they usually require working in French).
@@ -85,8 +85,8 @@ def is_match(job):
 SEEN_FILE = Path(__file__).with_name("seen.json")
 MAX_SEEN = 5000
 
-# Adzuna's free key allows ~2,500 calls a month. The workflow runs every 30 minutes for the
-# company boards, so Adzuna is paced to at most one search round per ADZUNA_MIN_GAP_MINUTES.
+# The workflow runs every hour for the company boards; Adzuna is paced to at most one search
+# round per ADZUNA_MIN_GAP_MINUTES (set in the workflow: 690 = about twice a day).
 LAST_RUN_FILE = Path(__file__).with_name("adzuna_last_run.txt")
 MIN_GAP_MINUTES = float(os.environ.get("ADZUNA_MIN_GAP_MINUTES") or 0)
 
