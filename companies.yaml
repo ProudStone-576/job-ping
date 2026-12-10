@@ -14,7 +14,60 @@ greenhouse:
   - securitycompass          # Toronto / remote Canada
   - addepar1                 # remote Canada
   - aegworldwide
+  # Canadian offices / Canadian-heavy hiring (verified live Dec 10)
+  - airbnb
+  - stripe
+  - brex
+  - affirm
+  - lyft
+  - okta
+  - instacart
+  - gitlab
+  - samsara
+  - zoominfo
+  - dropbox
+  - elastic
+  - mejuri
+  - asana
+  - mongodb
+  - braze
+  - later
+  - robinhood
+  - geotab
+  - pinterest
+  - toast
+  - coinbase
+  - flipp
+  - pagerduty
+  - reddit
+  - zscaler
+  - gusto
+  - carta
+  - dialpad
+  - appian
+  - hootsuite
+  - unbounce
 
-lever: []
+lever:
+  - pointclickcare
+  - plooto
+  - wattpad
 ashby:
   - buildops                 # Toronto (their board is on Ashby, not Greenhouse)
+  - jobber
+  - lightspeedhq
+  - cohere
+  - neofinancial
+  - 1password
+  - benevity
+  - wealthsimple
+  - solink
+  - trulioo
+  - miovision
+  - koho
+  - top-hat
+  - thinkific
+  - amplitude
+  - clearco
+  - visier
+  - snowflake

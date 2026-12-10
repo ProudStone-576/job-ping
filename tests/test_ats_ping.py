@@ -49,6 +49,13 @@ class Matching(unittest.TestCase):
         self.assertTrue(a.title_ok("Staffing Systems Administrator"))   # 'staffing' != 'staff'
         self.assertFalse(a.title_ok("Sr. IT Support"))
 
+    def test_customer_support_is_not_it_support(self):
+        for bad in ("Support Specialist, Premium", "Product Support Analyst", "Customer Support Specialist, Clerky",
+                    "Cloud Support Engineer - Japanese Speaking"):
+            self.assertFalse(a.title_ok(bad), bad)
+        for good in ("IT Support Specialist", "Technical Support Analyst", "Desktop Support Technician"):
+            self.assertTrue(a.title_ok(good), good)
+
     def test_parse_time(self):
         self.assertEqual(a.parse_time(1765368000000), datetime(2025, 12, 10, 12, 0, tzinfo=timezone.utc))
         self.assertEqual(a.parse_time("2026-12-10T07:00:00-05:00").utcoffset(), timedelta(-1 / 24 * 5))

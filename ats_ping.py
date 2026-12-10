@@ -34,7 +34,7 @@ UA = {"User-Agent": "job-ping-ats/1.0"}
 # --------------------------------------------------------------------------
 TITLE_INCLUDE = re.compile(
     r"\bit\b|help ?desk|service ?desk|desktop|technical support|"
-    r"support (technician|specialist|analyst|engineer|agent)|"
+    r"support technician|"
     r"\bsys ?admins?\b|system(s)? admin|end[- ]user|technician|"
     r"workplace (tech|experience)|\bmdm\b|intune|m365|microsoft 365|"
     r"technicien|soutien technique|support informatique|\bti\b",
@@ -42,7 +42,11 @@ TITLE_INCLUDE = re.compile(
 )
 TITLE_EXCLUDE = re.compile(
     r"\b(senior|sr|staff|principal|lead|manager|director|head of|architect|"
-    r"vp|vice president|sales|account executive|marketing|recruit\w*)\b",
+    r"vp|vice president|sales|account executive|marketing|recruit\w*)\b|"
+    # customer-facing support at SaaS companies is not IT support
+    r"\b(customer|product|client|merchant|member|guest|premium|safety|cloud|"
+    r"billing|payments?|partner|developer)\b.*\bsupport|"
+    r"\bsupport\b.*\b(customer|guest|merchant)\b",
     re.I,
 )
 
